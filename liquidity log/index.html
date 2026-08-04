@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>Trading Journal</title>
+<link rel="manifest" href="manifest.json"/>
+<meta name="theme-color" content="#6366f1"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Trade Journal"/>
+<link rel="apple-touch-icon" href="icon.svg"/>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{font-family:'Segoe UI',system-ui,sans-serif;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-overflow-scrolling:touch;}
+input,select,textarea,button{font-family:inherit;}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;}
+select{-webkit-appearance:none;appearance:none;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-thumb{background:rgba(99,102,241,0.3);border-radius:4px;}
+:root{
+  --bg:linear-gradient(135deg,#dbeafe 0%,#ede9fe 40%,#fce7f3 100%);
+  --glass:rgba(255,255,255,0.62);--glass-border:rgba(255,255,255,0.82);
+  --glass-strong:rgba(255,255,255,0.84);--glass-strong-border:rgba(255,255,255,0.93);
+  --shadow:0 4px 20px rgba(99,102,241,0.07);--shadow-strong:0 4px 20px rgba(99,102,241,0.09);
+  --text:#1e1b4b;--text-sub:#64748b;--text-muted:#94a3b8;
+  --input-bg:rgba(255,255,255,0.55);--input-border:rgba(99,102,241,0.20);
+  --divider:rgba(99,102,241,0.10);--card-bg:rgba(99,102,241,0.07);
+  --orb1:rgba(139,92,246,0.16);--orb2:rgba(236,72,153,0.12);--orb3:rgba(99,102,241,0.10);
+}
+body.dark{
+  --bg:linear-gradient(135deg,#0a0c10 0%,#111827 60%,#0f0a1e 100%);
+  --glass:rgba(255,255,255,0.045);--glass-border:rgba(255,255,255,0.09);
+  --glass-strong:rgba(255,255,255,0.075);--glass-strong-border:rgba(255,255,255,0.11);
+  --shadow:0 4px 20px rgba(0,0,0,0.38);--shadow-strong:0 4px 20px rgba(0,0,0,0.48);
+  --text:#e2e8f0;--text-sub:#94a3b8;--text-muted:#64748b;
+  --input-bg:rgba(255,255,255,0.065);--input-border:rgba(255,255,255,0.13);
+  --divider:rgba(255,255,255,0.08);--card-bg:rgba(255,255,255,0.055);
+  --orb1:rgba(139,92,246,0.09);--orb2:rgba(236,72,153,0.07);--orb3:rgba(99,102,241,0.07);
+}
+.orb{position:fixed;pointer-events:none;border-radius:50%;will-change:transform;z-index:0;}
+.orb1{top:-80px;left:-80px;width:240px;height:240px;background:var(--orb1);filter:blur(50px);}
+.orb2{top:220px;right:-60px;width:180px;height:180px;background:var(--orb2);filter:blur(44px);}
+.orb3{bottom:120px;left:10px;width:160px;height:160px;background:var(--orb3);filter:blur(44px);}
+.theme-btn{background:var(--input-bg);border:1px solid var(--input-border);border-radius:20px;
+  padding:5px 10px;cursor:pointer;font-size:15px;color:var(--text);
+  transition:background 0.2s,border-color 0.2s;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ─────────────────────────────────────────────────────────────────
+//  TRADING JOURNAL v5 — Supabase Auth + DB + Storage
+// ─────────────────────────────────────────────────────────────────
+const {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  memo,
+  useRef
+} = React;
+
+// ── SUPABASE ──────────────────────────────────────────────────────
+const SUPA_URL = "https://djtjytvkvutmucotkyng.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRqdGp5dHZrdnV0bXVjb3RreW5nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwMTk1MDksImV4cCI6MjA5OTU5NTUwOX0.X5hiKR1d4WHp34uhPFER6Q2ZHruducA_bHhB1jJU-YE";
+const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+const BUCKET = "trade-screenshots";
+const LS_KEY = "tj-v3";
+
+// ── CONSTANTS ─────────────────────────────────────────────────────
+const PAIRS = ["HYPE/USDT", "BTC/USDT", "ETH/USDT", "SOL/USDT", "XAU/USDT", "XAG/USDT", "CRUDE/USDT"];
+const EMOTIONS = ["Calm 😌", "Excited 😄", "Fearful 😰", "Greedy 🤑", "Bored 😴", "Confident 💪"];
+const SETUPS = ["Liquidity Grab", "Equal Lows Sweep", "Equal Highs Sweep", "Supply Zone", "Demand Zone", "Event Trade"];
+const TFS = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W"];
+const WIN = "#059669",
+  LOSS = "#dc2626",
+  NEUTRAL = "#d97706",
+  PRIMARY = "#6366f1";
+
+// ── STATIC STYLES ─────────────────────────────────────────────────
+const S = {
+  glass: {
+    background: "var(--glass)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+    border: "1px solid var(--glass-border)",
+    boxShadow: "var(--shadow)"
+  },
+  glassStrong: {
+    background: "var(--glass-strong)",
+    backdropFilter: "blur(14px)",
+    WebkitBackdropFilter: "blur(14px)",
+    border: "1px solid var(--glass-strong-border)",
+    boxShadow: "var(--shadow-strong)"
+  },
+  inp: {
+    width: "100%",
+    boxSizing: "border-box",
+    background: "var(--input-bg)",
+    border: "1px solid var(--input-border)",
+    borderRadius: 10,
+    padding: "11px 14px",
+    color: "var(--text)",
+    fontSize: 14,
+    outline: "none"
+  }
+};
+
+// ── HELPERS ───────────────────────────────────────────────────────
+function makeDefaultForm() {
+  return {
+    date: new Date().toISOString().split("T")[0],
+    pair: "HYPE/USDT",
+    direction: "Long",
+    timeframe: "15m",
+    entry: "",
+    stopLoss: "",
+    tp1: "",
+    tp2: "",
+    riskPercent: "1",
+    result: "Win",
+    pnl: "",
+    setup: "Liquidity Grab",
+    rulesFollowed: true,
+    emotions: "Calm 😌",
+    lesson: "",
+    screenshot: false
+  };
+}
+function calcRR(e, s, t) {
+  const ev = parseFloat(e),
+    sv = parseFloat(s),
+    tv = parseFloat(t);
+  if (!ev || !sv || !tv || Math.abs(ev - sv) === 0) return null;
+  return (Math.abs(tv - ev) / Math.abs(ev - sv)).toFixed(1);
+}
+
+// Map Supabase DB row → app trade object
+function fromDB(t) {
+  return {
+    id: t.id,
+    date: t.date || "",
+    pair: t.pair || "HYPE/USDT",
+    direction: t.direction || "Long",
+    timeframe: t.timeframe || "15m",
+    entry: t.entry || "",
+    stopLoss: t.stop_loss || "",
+    tp1: t.tp1 || "",
+    tp2: t.tp2 || "",
+    riskPercent: t.risk_percent || "1",
+    result: t.result || "Win",
+    pnl: t.pnl != null ? String(t.pnl) : "",
+    setup: t.setup || "Liquidity Grab",
+    rulesFollowed: t.rules_followed ?? true,
+    emotions: t.emotions || "Calm 😌",
+    lesson: t.lesson || "",
+    screenshot: !!t.screenshot_url,
+    screenshotPath: t.screenshot_url || null,
+    screenshotUrl: null,
+    // filled in by loadTrades via signed URL
+    rr: t.rr || null
+  };
+}
+
+// ── PURE COMPONENTS (memo'd) ──────────────────────────────────────
+
+const PnLBarChart = memo(function PnLBarChart({
+  trades
+}) {
+  const {
+    vals,
+    maxAbs
+  } = useMemo(() => {
+    const recent = trades.slice().reverse().slice(0, 12);
+    const vals = recent.map(t => parseFloat(t.pnl || 0));
+    return {
+      vals,
+      maxAbs: Math.max(...vals.map(Math.abs), 1)
+    };
+  }, [trades]);
+  if (!vals.length) return null;
+  const W = 340,
+    H = 90,
+    barW = Math.floor(W / vals.length) - 3;
+  return /*#__PURE__*/React.createElement("svg", {
+    width: "100%",
+    viewBox: `0 0 ${W} ${H}`,
+    style: {
+      display: "block"
+    }
+  }, vals.map((v, i) => {
+    const bh = Math.max(Math.abs(v) / maxAbs * (H / 2 - 8), 2),
+      pos = v >= 0;
+    return /*#__PURE__*/React.createElement("rect", {
+      key: i,
+      x: i * (W / vals.length) + 1,
+      y: pos ? H / 2 - bh : H / 2,
+      width: barW,
+      height: bh,
+      fill: pos ? WIN : LOSS,
+      rx: 3,
+      opacity: 0.85
+    });
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: 0,
+    y1: H / 2,
+    x2: W,
+    y2: H / 2,
+    stroke: "var(--divider)",
+    strokeWidth: 1
+  }));
+});
+const CumPnLChart = memo(function CumPnLChart({
+  trades
+}) {
+  const data = useMemo(() => {
+    if (trades.length < 2) return null;
+    let cum = 0;
+    const pts = trades.slice().reverse().map(t => {
+      cum += parseFloat(t.pnl || 0);
+      return cum;
+    });
+    const W = 340,
+      H = 90,
+      mn = Math.min(...pts, 0),
+      mx = Math.max(...pts, 0),
+      rng = mx - mn || 1;
+    const tx = i => i / (pts.length - 1) * W;
+    const ty = v => H - (v - mn) / rng * (H - 10) - 5;
+    const d = pts.map((v, i) => `${i === 0 ? "M" : "L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
+    const lv = pts[pts.length - 1];
+    return {
+      d,
+      fillD: `${d} L${W},${ty(0)} L0,${ty(0)} Z`,
+      lv,
+      endX: tx(pts.length - 1),
+      endY: ty(pts[pts.length - 1]),
+      zeroY: ty(0)
+    };
+  }, [trades]);
+  if (!data) return null;
+  const {
+    d,
+    fillD,
+    lv,
+    endX,
+    endY,
+    zeroY
+  } = data;
+  const col = lv >= 0 ? WIN : LOSS;
+  return /*#__PURE__*/React.createElement("svg", {
+    width: "100%",
+    viewBox: "0 0 340 90",
+    style: {
+      display: "block"
+    }
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: "cg",
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "1"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: col,
+    stopOpacity: "0.28"
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: col,
+    stopOpacity: "0"
+  }))), /*#__PURE__*/React.createElement("path", {
+    d: fillD,
+    fill: "url(#cg)"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: d,
+    fill: "none",
+    stroke: col,
+    strokeWidth: 2,
+    strokeLinejoin: "round"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: endX,
+    cy: endY,
+    r: 4,
+    fill: col
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: 0,
+    y1: zeroY,
+    x2: 340,
+    y2: zeroY,
+    stroke: "var(--divider)",
+    strokeWidth: 1,
+    strokeDasharray: "4"
+  }));
+});
+const DisciplineBar = memo(function DisciplineBar({
+  score
+}) {
+  const color = score >= 80 ? WIN : score >= 60 ? NEUTRAL : LOSS;
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 10,
+      background: "var(--input-bg)",
+      borderRadius: 10,
+      overflow: "hidden",
+      marginBottom: 6
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: "100%",
+      width: "100%",
+      background: `linear-gradient(90deg,${color},${color}88)`,
+      borderRadius: 10,
+      transformOrigin: "left center",
+      transform: `scaleX(${score / 100})`,
+      transition: "transform 0.7s cubic-bezier(0.4,0,0.2,1)",
+      willChange: "transform"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      fontSize: 11
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--text-muted)"
+    }
+  }, "0%"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color,
+      fontWeight: 700
+    }
+  }, score, "% rules followed"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--text-muted)"
+    }
+  }, "100%")));
+});
+const Calculator = memo(function Calculator() {
+  const [acc, setAcc] = useState("");
+  const [risk, setRisk] = useState("1");
+  const [entry, setEntry] = useState("");
+  const [sl, setSl] = useState("");
+  const [lev, setLev] = useState("5");
+  const r = useMemo(() => {
+    const riskAmt = (parseFloat(acc) || 0) * (parseFloat(risk) || 0) / 100;
+    const slDist = parseFloat(entry) && parseFloat(sl) ? Math.abs(parseFloat(entry) - parseFloat(sl)) : 0;
+    const slPct = parseFloat(entry) && slDist ? slDist / parseFloat(entry) * 100 : 0;
+    const posSize = slPct > 0 ? riskAmt / slPct * 100 : 0;
+    return {
+      riskAmt,
+      slDist,
+      slPct,
+      posSize,
+      margin: posSize / (parseFloat(lev) || 1),
+      coins: parseFloat(entry) && posSize ? posSize / parseFloat(entry) : 0
+    };
+  }, [acc, risk, entry, sl, lev]);
+  const RB = ({
+    label,
+    value,
+    color,
+    big
+  }) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 12,
+      padding: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginBottom: 4,
+      fontWeight: 600
+    }
+  }, label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: big ? 22 : 17,
+      fontWeight: 900,
+      color: color || PRIMARY
+    }
+  }, value));
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 18,
+      fontWeight: 800,
+      color: "var(--text)",
+      marginBottom: 4
+    }
+  }, "🧮 Position Size Calculator"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "var(--text-sub)",
+      marginBottom: 16
+    }
+  }, "Calculate your exact position size based on risk"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: PRIMARY,
+      fontWeight: 700,
+      marginBottom: 12
+    }
+  }, "YOUR SETUP"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginBottom: 6,
+      fontWeight: 600
+    }
+  }, "Account Balance (USDT)"), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: acc,
+    onChange: e => setAcc(e.target.value),
+    placeholder: "e.g. 100",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginBottom: 6,
+      fontWeight: 600
+    }
+  }, "Risk %"), /*#__PURE__*/React.createElement("select", {
+    value: risk,
+    onChange: e => setRisk(e.target.value),
+    style: S.inp
+  }, ["0.5", "1", "1.5", "2", "3"].map(v => /*#__PURE__*/React.createElement("option", {
+    key: v
+  }, v, "%")))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginBottom: 6,
+      fontWeight: 600
+    }
+  }, "Leverage"), /*#__PURE__*/React.createElement("select", {
+    value: lev,
+    onChange: e => setLev(e.target.value),
+    style: S.inp
+  }, ["1", "2", "3", "5", "10", "20", "50", "100", "500", "1000"].map(v => /*#__PURE__*/React.createElement("option", {
+    key: v
+  }, v, "x"))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginBottom: 6,
+      fontWeight: 600
+    }
+  }, "Entry Price"), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: entry,
+    onChange: e => setEntry(e.target.value),
+    placeholder: "72.50",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginBottom: 6,
+      fontWeight: 600
+    }
+  }, "Stop Loss"), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: sl,
+    onChange: e => setSl(e.target.value),
+    placeholder: "71.00",
+    style: S.inp
+  })))), r.posSize > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement(RB, {
+    label: "💸 Max Risk",
+    value: `$${r.riskAmt.toFixed(2)}`,
+    color: LOSS,
+    big: true
+  }), /*#__PURE__*/React.createElement(RB, {
+    label: "📦 Position Size",
+    value: `$${r.posSize.toFixed(2)}`,
+    color: PRIMARY,
+    big: true
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement(RB, {
+    label: "🔢 Margin to Use",
+    value: `$${r.margin.toFixed(2)}`,
+    color: NEUTRAL
+  }), /*#__PURE__*/React.createElement(RB, {
+    label: "🪙 Coins to Buy",
+    value: r.coins.toFixed(4),
+    color: WIN
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement(RB, {
+    label: "📏 SL Distance",
+    value: `$${r.slDist.toFixed(3)}`,
+    color: "var(--text-sub)"
+  }), /*#__PURE__*/React.createElement(RB, {
+    label: "📉 SL in %",
+    value: `${r.slPct.toFixed(2)}%`,
+    color: "var(--text-sub)"
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 14,
+      padding: 14,
+      border: `1px solid ${WIN}30`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: WIN,
+      fontWeight: 700,
+      marginBottom: 8
+    }
+  }, "✅ TRADE SUMMARY"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "var(--text-sub)",
+      lineHeight: 1.7
+    }
+  }, "Risk ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: LOSS
+    }
+  }, "$", r.riskAmt.toFixed(2)), " to control ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: PRIMARY
+    }
+  }, "$", r.posSize.toFixed(2)), " using ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: NEUTRAL
+    }
+  }, "$", r.margin.toFixed(2)), " margin at ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: "var(--text)"
+    }
+  }, lev, "x"), ". Buy ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: WIN
+    }
+  }, r.coins.toFixed(4), " coins"), "."))) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 32,
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 36,
+      marginBottom: 10
+    }
+  }, "🧮"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--text-sub)",
+      fontSize: 14
+    }
+  }, "Fill in the fields above to calculate your position size")));
+});
+const Toast = memo(function Toast({
+  msg,
+  onClose
+}) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 3500);
+    return () => clearTimeout(t);
+  }, [onClose]);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      top: 80,
+      left: "50%",
+      willChange: "transform",
+      transform: "translateX(-50%)",
+      zIndex: 999,
+      background: "linear-gradient(135deg,#6366f1,#8b5cf6)",
+      color: "#fff",
+      padding: "12px 20px",
+      borderRadius: 14,
+      fontSize: 14,
+      fontWeight: 700,
+      boxShadow: "0 8px 24px rgba(99,102,241,0.35)",
+      maxWidth: 340,
+      textAlign: "center"
+    }
+  }, msg);
+});
+const Field = memo(function Field({
+  label,
+  children
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: PRIMARY,
+      fontWeight: 700,
+      marginBottom: 6,
+      letterSpacing: 0.3
+    }
+  }, label), children);
+});
+const GlassCard = memo(function GlassCard({
+  label,
+  value,
+  color,
+  sub,
+  emoji
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginBottom: 8,
+      fontWeight: 600
+    }
+  }, emoji, " ", label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 26,
+      fontWeight: 900,
+      color,
+      lineHeight: 1
+    }
+  }, value), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginTop: 6
+    }
+  }, sub));
+});
+const TradeItem = memo(function TradeItem({
+  trade,
+  isOpen,
+  isDelConf,
+  onToggle,
+  onDelete,
+  onDelConf,
+  onCancelDel
+}) {
+  const pv = parseFloat(trade.pnl || 0);
+  const rc = trade.result === "Win" ? WIN : trade.result === "Loss" ? LOSS : NEUTRAL;
+  const handleToggle = useCallback(() => onToggle(trade.id), [onToggle, trade.id]);
+  const handleDelConf = useCallback(e => {
+    e.stopPropagation();
+    onDelConf(trade.id);
+  }, [onDelConf, trade.id]);
+  const handleDelete = useCallback(e => {
+    e.stopPropagation();
+    onDelete(trade.id);
+  }, [onDelete, trade.id]);
+  const handleCancelDel = useCallback(e => {
+    e.stopPropagation();
+    onCancelDel();
+  }, [onCancelDel]);
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: handleToggle,
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 12,
+      cursor: "pointer",
+      border: `1px solid ${rc}28`,
+      contain: "content"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 800,
+      fontSize: 16,
+      color: "var(--text)"
+    }
+  }, trade.pair), trade.screenshot && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      background: `${PRIMARY}20`,
+      color: PRIMARY,
+      padding: "2px 6px",
+      borderRadius: 6,
+      fontWeight: 700
+    }
+  }, "📸")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginTop: 3
+    }
+  }, trade.date, " · ", trade.timeframe, " · ", trade.setup)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "right"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 900,
+      fontSize: 17,
+      color: rc
+    }
+  }, pv >= 0 ? "+" : "", pv.toFixed(2)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: trade.direction === "Long" ? WIN : LOSS,
+      marginTop: 2
+    }
+  }, trade.direction === "Long" ? "▲ LONG" : "▼ SHORT"))), isOpen && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 14,
+      paddingTop: 14,
+      borderTop: "1px solid var(--divider)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr 1fr",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, [["Entry", trade.entry], ["SL", trade.stopLoss], ["TP1", trade.tp1 || "—"]].map(([l, v]) => /*#__PURE__*/React.createElement("div", {
+    key: l,
+    style: {
+      background: "var(--card-bg)",
+      borderRadius: 8,
+      padding: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "var(--text-muted)",
+      marginBottom: 2
+    }
+  }, l), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      fontWeight: 800,
+      color: "var(--text)"
+    }
+  }, v)))), trade.rr && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "var(--text-sub)",
+      marginBottom: 6
+    }
+  }, "R:R → ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: PRIMARY,
+      fontWeight: 800
+    }
+  }, "1:", trade.rr)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "var(--text-sub)",
+      marginBottom: 4
+    }
+  }, "Emotions: ", trade.emotions), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: trade.rulesFollowed ? WIN : LOSS,
+      marginBottom: 4,
+      fontWeight: 700
+    }
+  }, trade.rulesFollowed ? "✅ Rules followed" : "❌ Rules broken"), trade.screenshotUrl && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: PRIMARY,
+      fontWeight: 600,
+      marginBottom: 6
+    }
+  }, "📸 Trade Screenshot"), /*#__PURE__*/React.createElement("img", {
+    src: trade.screenshotUrl,
+    alt: "Trade screenshot",
+    style: {
+      width: "100%",
+      borderRadius: 10,
+      maxHeight: 200,
+      objectFit: "cover",
+      cursor: "pointer"
+    },
+    onClick: e => {
+      e.stopPropagation();
+      window.open(trade.screenshotUrl, "_blank");
+    }
+  })), trade.lesson && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "var(--card-bg)",
+      borderRadius: 10,
+      padding: "10px 12px",
+      marginBottom: 12,
+      fontSize: 13,
+      color: "var(--text)"
+    }
+  }, "💡 ", trade.lesson), isDelConf ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: handleDelete,
+    style: {
+      flex: 1,
+      background: "linear-gradient(135deg,#dc2626,#ef4444)",
+      border: "none",
+      borderRadius: 8,
+      padding: "8px 0",
+      color: "#fff",
+      fontSize: 13,
+      fontWeight: 800,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "Confirm Delete"), /*#__PURE__*/React.createElement("button", {
+    onClick: handleCancelDel,
+    style: {
+      flex: 1,
+      background: "var(--input-bg)",
+      border: "1px solid var(--input-border)",
+      borderRadius: 8,
+      padding: "8px 0",
+      color: "var(--text)",
+      fontSize: 13,
+      fontWeight: 700,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "Cancel")) : /*#__PURE__*/React.createElement("button", {
+    onClick: handleDelConf,
+    style: {
+      background: `${LOSS}12`,
+      border: `1px solid ${LOSS}30`,
+      borderRadius: 8,
+      padding: "7px 14px",
+      color: LOSS,
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "🗑 Delete")));
+});
+
+// ── AUTH SCREENS ──────────────────────────────────────────────────
+
+const LoginScreen = memo(function LoginScreen() {
+  const [loading, setLoading] = useState(false);
+  const handleGoogle = useCallback(async () => {
+    setLoading(true);
+    await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+  }, []);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "var(--bg)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "orb orb1",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "orb orb2",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "orb orb3",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 24,
+      padding: 36,
+      width: "100%",
+      maxWidth: 340,
+      textAlign: "center",
+      position: "relative",
+      zIndex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 52,
+      marginBottom: 12
+    }
+  }, "📊"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 24,
+      fontWeight: 900,
+      color: "var(--text)",
+      marginBottom: 6
+    }
+  }, "Trading Journal"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: "var(--text-sub)",
+      marginBottom: 8
+    }
+  }, "Track your trades. Build your edge."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-muted)",
+      marginBottom: 28
+    }
+  }, "Your data is private and encrypted 🔒"), /*#__PURE__*/React.createElement("button", {
+    onClick: handleGoogle,
+    disabled: loading,
+    style: {
+      width: "100%",
+      padding: "14px 20px",
+      background: "#fff",
+      border: "1.5px solid rgba(0,0,0,0.12)",
+      borderRadius: 12,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 12,
+      cursor: loading ? "wait" : "pointer",
+      fontSize: 15,
+      fontWeight: 700,
+      color: "#1f1f1f",
+      boxShadow: "0 2px 12px rgba(0,0,0,0.12)",
+      touchAction: "manipulation",
+      opacity: loading ? 0.7 : 1,
+      transition: "opacity 0.2s"
+    }
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "20",
+    height: "20",
+    viewBox: "0 0 48 48"
+  }, /*#__PURE__*/React.createElement("path", {
+    fill: "#FFC107",
+    d: "M43.6 20.3H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.5-.4-3.7z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#FF3D00",
+    d: "M6.3 14.7l6.6 4.8C14.5 16 19 12 24 12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 16.3 4 9.7 8.4 6.3 14.7z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#4CAF50",
+    d: "M24 44c5.2 0 9.9-1.9 13.5-5.1l-6.2-5.2C29.3 35.6 26.8 36 24 36c-5.2 0-9.6-3.3-11.3-8H6.4C9.7 35.5 16.3 44 24 44z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#1976D2",
+    d: "M43.6 20.3H42V20H24v8h11.3c-.7 2.1-2 3.9-3.7 5.2l6.2 5.2C41 35.5 44 30.2 44 24c0-1.3-.1-2.5-.4-3.7z"
+  })), loading ? "Redirecting…" : "Continue with Google")));
+});
+const SplashScreen = memo(function SplashScreen({
+  message
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "var(--bg)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 16,
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "orb orb1"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "orb orb2"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 20,
+      padding: "28px 40px",
+      textAlign: "center",
+      zIndex: 1,
+      position: "relative"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 36,
+      marginBottom: 12
+    }
+  }, "⏳"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--text)",
+      fontWeight: 700,
+      fontSize: 16
+    }
+  }, message || "Loading…")));
+});
+
+// ── MAIN APP ──────────────────────────────────────────────────────
+function App() {
+  // ── Auth
+  const [session, setSession] = useState(null);
+  const [authBusy, setAuthBusy] = useState(true); // waiting for initial session check
+  const [migrating, setMigrating] = useState(false);
+
+  // ── UI
+  const [view, setView] = useState("dashboard");
+  const [form, setForm] = useState(makeDefaultForm);
+  const [saved, setSaved] = useState(false);
+  const [selId, setSelId] = useState(null);
+  const [delConf, setDelConf] = useState(null);
+  const [dark, setDark] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [chartType, setChartType] = useState("bar");
+
+  // ── Data
+  const [trades, setTrades] = useState([]);
+  const [tradesLoading, setTradesLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  // ── Screenshot upload ref
+  const fileRef = useRef(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [fileToUpload, setFileToUpload] = useState(null);
+
+  // ── THEME ──────────────────────────────────────────────────────
+  useEffect(() => {
+    try {
+      const th = localStorage.getItem("tj-theme");
+      if (th) setDark(th === "dark");
+    } catch {}
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle("dark", dark);
+  }, [dark]);
+  const toggleDark = useCallback(() => {
+    setDark(d => {
+      const n = !d;
+      try {
+        localStorage.setItem("tj-theme", n ? "dark" : "light");
+      } catch {}
+      return n;
+    });
+  }, []);
+
+  // ── AUTH INIT ─────────────────────────────────────────────────
+  useEffect(() => {
+    let alive = true;
+
+    // 1) check existing session
+    sb.auth.getSession().then(({
+      data: {
+        session
+      }
+    }) => {
+      if (!alive) return;
+      setSession(session);
+      setAuthBusy(false);
+    });
+
+    // 2) listen for future changes
+    const {
+      data: {
+        subscription
+      }
+    } = sb.auth.onAuthStateChange(async (event, session) => {
+      if (!alive) return;
+      setSession(session);
+      setAuthBusy(false);
+      if (event === "SIGNED_IN" && session) {
+        // migrate localStorage data on first login
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          if (raw) {
+            const local = JSON.parse(raw);
+            if (local.length) {
+              setMigrating(true);
+              await migrateLocal(session.user.id, local);
+              setMigrating(false);
+            }
+          }
+        } catch {}
+      }
+      if (event === "SIGNED_OUT") {
+        setTrades([]);
+      }
+    });
+    return () => {
+      alive = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // ── LOAD TRADES when session arrives ─────────────────────────
+  useEffect(() => {
+    if (session) loadTrades();
+  }, [session]);
+
+  // ── MIGRATE localStorage → Supabase ───────────────────────────
+  async function migrateLocal(userId, local) {
+    const rows = local.map(t => ({
+      user_id: userId,
+      local_id: String(t.id),
+      date: t.date,
+      pair: t.pair,
+      direction: t.direction,
+      timeframe: t.timeframe,
+      entry: t.entry,
+      stop_loss: t.stopLoss,
+      tp1: t.tp1,
+      tp2: t.tp2,
+      risk_percent: t.riskPercent,
+      result: t.result,
+      pnl: parseFloat(t.pnl) || 0,
+      setup: t.setup,
+      rules_followed: t.rulesFollowed,
+      emotions: t.emotions,
+      lesson: t.lesson,
+      screenshot_url: null,
+      rr: t.rr
+    }));
+    const {
+      error
+    } = await sb.from("trades").insert(rows);
+    if (!error) {
+      localStorage.removeItem(LS_KEY);
+      setToast(`☁️ ${local.length} local trades migrated to your cloud account!`);
+    }
+  }
+
+  // ── LOAD TRADES from Supabase ─────────────────────────────────
+  async function loadTrades() {
+    if (!session) return;
+    setTradesLoading(true);
+    const {
+      data,
+      error
+    } = await sb.from("trades").select("*").order("created_at", {
+      ascending: false
+    });
+    if (!error && data) {
+      // batch-generate signed URLs for all screenshots
+      const paths = data.filter(t => t.screenshot_url).map(t => t.screenshot_url);
+      let signedMap = {};
+      if (paths.length) {
+        const {
+          data: signed
+        } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+        if (signed) signed.forEach(s => {
+          signedMap[s.path] = s.signedUrl;
+        });
+      }
+      setTrades(data.map(t => {
+        const tr = fromDB(t);
+        tr.screenshotUrl = signedMap[t.screenshot_url] || null;
+        return tr;
+      }));
+    }
+    setTradesLoading(false);
+  }
+
+  // ── ADD TRADE ─────────────────────────────────────────────────
+  const addTrade = useCallback(async () => {
+    if (!form.entry || !form.stopLoss || !session) return;
+    setUploading(true);
+    let screenshotPath = null;
+
+    // upload screenshot if user selected one
+    if (fileToUpload) {
+      const ext = fileToUpload.name.split(".").pop() || "jpg";
+      const path = `${session.user.id}/${Date.now()}.${ext}`;
+      const {
+        data: up,
+        error: upErr
+      } = await sb.storage.from(BUCKET).upload(path, fileToUpload, {
+        upsert: false
+      });
+      if (!upErr && up) screenshotPath = up.path;
+    }
+    const rr = calcRR(form.entry, form.stopLoss, form.tp1);
+    const {
+      data,
+      error
+    } = await sb.from("trades").insert([{
+      user_id: session.user.id,
+      date: form.date,
+      pair: form.pair,
+      direction: form.direction,
+      timeframe: form.timeframe,
+      entry: form.entry,
+      stop_loss: form.stopLoss,
+      tp1: form.tp1,
+      tp2: form.tp2,
+      risk_percent: form.riskPercent,
+      result: form.result,
+      pnl: parseFloat(form.pnl) || 0,
+      setup: form.setup,
+      rules_followed: form.rulesFollowed,
+      emotions: form.emotions,
+      lesson: form.lesson,
+      screenshot_url: screenshotPath,
+      rr
+    }]).select().single();
+    setUploading(false);
+    if (!error && data) {
+      let displayUrl = null;
+      if (screenshotPath) {
+        const {
+          data: sd
+        } = await sb.storage.from(BUCKET).createSignedUrl(screenshotPath, 3600);
+        displayUrl = sd?.signedUrl || null;
+      }
+      const newTrade = {
+        ...fromDB(data),
+        screenshotUrl: displayUrl
+      };
+      setTrades(prev => [newTrade, ...prev]);
+      setToast(!form.screenshot && !fileToUpload ? "📸 Don't forget to screenshot next time!" : "✅ Trade saved to cloud!");
+      setForm(makeDefaultForm());
+      setFileToUpload(null);
+      setPreviewUrl(null);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+      setView("history");
+    } else {
+      setToast("❌ Failed to save trade. Please try again.");
+    }
+  }, [form, session, fileToUpload]);
+
+  // ── DELETE TRADE ──────────────────────────────────────────────
+  const deleteTrade = useCallback(async id => {
+    const trade = trades.find(t => t.id === id);
+    // delete screenshot from storage if exists
+    if (trade?.screenshotPath) {
+      await sb.storage.from(BUCKET).remove([trade.screenshotPath]);
+    }
+    const {
+      error
+    } = await sb.from("trades").delete().eq("id", id);
+    if (!error) setTrades(prev => prev.filter(t => t.id !== id));
+    setSelId(null);
+    setDelConf(null);
+  }, [trades]);
+
+  // ── SIGN OUT ──────────────────────────────────────────────────
+  const signOut = useCallback(async () => {
+    await sb.auth.signOut();
+    setTrades([]);
+    setSession(null);
+  }, []);
+
+  // ── FILE PICK ─────────────────────────────────────────────────
+  const handleFilePick = useCallback(e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileToUpload(file);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    setForm(f => ({
+      ...f,
+      screenshot: true
+    }));
+  }, []);
+  const clearFile = useCallback(() => {
+    setFileToUpload(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }, [previewUrl]);
+
+  // ── STABLE CALLBACKS ──────────────────────────────────────────
+  const setF = useCallback((k, v) => setForm(f => ({
+    ...f,
+    [k]: v
+  })), []);
+  const handleToggle = useCallback(id => {
+    setSelId(p => p === id ? null : id);
+    setDelConf(null);
+  }, []);
+  const closeToast = useCallback(() => setToast(null), []);
+  const cancelDel = useCallback(() => setDelConf(null), []);
+  const setViewDash = useCallback(() => setView("dashboard"), []);
+  const setViewNew = useCallback(() => setView("new"), []);
+  const setViewHistory = useCallback(() => setView("history"), []);
+  const setViewCalc = useCallback(() => setView("calc"), []);
+  const setChartBar = useCallback(() => setChartType("bar"), []);
+  const setChartLine = useCallback(() => setChartType("line"), []);
+
+  // ── MEMOISED STATS ────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const total = trades.length;
+    const wins = trades.filter(t => t.result === "Win").length;
+    const losses = trades.filter(t => t.result === "Loss").length;
+    const bes = trades.filter(t => t.result === "Breakeven").length;
+    const winRate = total > 0 ? (wins / total * 100).toFixed(0) : 0;
+    const totalPnl = trades.reduce((s, t) => s + (parseFloat(t.pnl) || 0), 0);
+    const discScore = total > 0 ? (trades.filter(t => t.rulesFollowed).length / total * 100).toFixed(0) : 0;
+    const bestTrade = trades.length > 0 ? trades.reduce((b, t) => parseFloat(t.pnl || 0) > parseFloat(b?.pnl || 0) ? t : b, trades[0]) : null;
+    return {
+      total,
+      wins,
+      losses,
+      bes,
+      winRate,
+      totalPnl,
+      discScore,
+      bestTrade
+    };
+  }, [trades]);
+  const liveRR = useMemo(() => calcRR(form.entry, form.stopLoss, form.tp1), [form.entry, form.stopLoss, form.tp1]);
+  const CHECKLIST = useMemo(() => ["Clear liquidity pool exists?", "Price swept it quickly?", "Confirmation candle present?", "Higher TF trend in my favor?", "Risk:Reward minimum 1:2?", "Stop loss placed correctly?"], []);
+  const {
+    total,
+    wins,
+    losses,
+    bes,
+    winRate,
+    totalPnl,
+    discScore,
+    bestTrade
+  } = stats;
+
+  // ── GUARD SCREENS ─────────────────────────────────────────────
+  if (authBusy) return /*#__PURE__*/React.createElement(SplashScreen, {
+    message: "Loading your journal…"
+  });
+  if (!session) return /*#__PURE__*/React.createElement(LoginScreen, null);
+  if (migrating) return /*#__PURE__*/React.createElement(SplashScreen, {
+    message: "Migrating your trades to the cloud ☁️"
+  });
+
+  // ── MAIN UI ───────────────────────────────────────────────────
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "var(--bg)",
+      maxWidth: 480,
+      margin: "0 auto",
+      paddingBottom: 88,
+      position: "relative"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "orb orb1",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "orb orb2",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "orb orb3",
+    "aria-hidden": "true"
+  }), toast && /*#__PURE__*/React.createElement(Toast, {
+    msg: toast,
+    onClose: closeToast
+  }), /*#__PURE__*/React.createElement("header", {
+    style: {
+      ...S.glassStrong,
+      padding: "18px 20px 14px",
+      position: "sticky",
+      top: 0,
+      zIndex: 20,
+      borderRadius: 0,
+      borderLeft: "none",
+      borderRight: "none",
+      borderTop: "none",
+      willChange: "transform"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 9,
+      height: 9,
+      borderRadius: "50%",
+      background: WIN,
+      boxShadow: `0 0 8px ${WIN}`
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: "#7c3aed",
+      fontWeight: 700,
+      letterSpacing: 1
+    }
+  }, "TRADING JOURNAL"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginLeft: "auto",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      fontWeight: 800,
+      color: totalPnl >= 0 ? WIN : LOSS
+    }
+  }, totalPnl >= 0 ? "+" : " ", totalPnl.toFixed(2)), /*#__PURE__*/React.createElement("button", {
+    onClick: toggleDark,
+    className: "theme-btn",
+    style: {
+      touchAction: "manipulation"
+    }
+  }, dark ? "☀️" : "🌙"), /*#__PURE__*/React.createElement("button", {
+    onClick: signOut,
+    style: {
+      background: `${LOSS}15`,
+      border: `1px solid ${LOSS}30`,
+      borderRadius: 20,
+      padding: "5px 10px",
+      cursor: "pointer",
+      fontSize: 11,
+      fontWeight: 700,
+      color: LOSS,
+      touchAction: "manipulation"
+    }
+  }, "Sign out"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 22,
+      fontWeight: 800,
+      marginTop: 4,
+      color: "var(--text)",
+      letterSpacing: -0.5
+    }
+  }, view === "dashboard" ? "Dashboard" : view === "new" ? "Log Trade" : view === "history" ? "Trade History" : "Calculator"), session?.user?.email && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginTop: 2
+    }
+  }, "👤 ", session.user.email)), view === "dashboard" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 12,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement(GlassCard, {
+    label: "Win Rate",
+    value: `${winRate}%`,
+    color: Number(winRate) >= 50 ? WIN : LOSS,
+    sub: `${wins}W · ${losses}L · ${bes}BE`,
+    emoji: "🎯"
+  }), /*#__PURE__*/React.createElement(GlassCard, {
+    label: "Total P&L",
+    value: `${totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(2)}`,
+    color: totalPnl >= 0 ? WIN : LOSS,
+    sub: "USDT",
+    emoji: "💰"
+  }), /*#__PURE__*/React.createElement(GlassCard, {
+    label: "Trades",
+    value: total,
+    color: PRIMARY,
+    sub: "in cloud",
+    emoji: "☁️"
+  }), /*#__PURE__*/React.createElement(GlassCard, {
+    label: "Discipline",
+    value: `${discScore}%`,
+    color: Number(discScore) >= 80 ? WIN : Number(discScore) >= 60 ? NEUTRAL : LOSS,
+    sub: "rules followed",
+    emoji: "🧠"
+  })), tradesLoading && /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 20,
+      textAlign: "center",
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--text-sub)",
+      fontSize: 14
+    }
+  }, "⏳ Loading your trades…")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: PRIMARY,
+      fontWeight: 700,
+      marginBottom: 10
+    }
+  }, "🧠 DISCIPLINE SCORE"), /*#__PURE__*/React.createElement(DisciplineBar, {
+    score: Number(discScore)
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      marginTop: 12,
+      flexWrap: "wrap"
+    }
+  }, trades.slice(0, 10).map(t => /*#__PURE__*/React.createElement("div", {
+    key: t.id,
+    style: {
+      width: 24,
+      height: 24,
+      borderRadius: 6,
+      background: t.rulesFollowed ? `${WIN}22` : `${LOSS}22`,
+      border: `1.5px solid ${t.rulesFollowed ? WIN : LOSS}`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: 11,
+      color: t.rulesFollowed ? WIN : LOSS
+    }
+  }, t.rulesFollowed ? "✓" : "✗")), total > 10 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      alignSelf: "center"
+    }
+  }, "+", total - 10, " more"))), total > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: PRIMARY,
+      fontWeight: 700
+    }
+  }, "📊 P&L CHART"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: setChartBar,
+    style: {
+      padding: "4px 10px",
+      borderRadius: 8,
+      border: `1px solid ${PRIMARY}40`,
+      background: chartType === "bar" ? PRIMARY : "transparent",
+      color: chartType === "bar" ? "#fff" : "var(--text-sub)",
+      fontSize: 11,
+      fontWeight: 700,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "Bars"), /*#__PURE__*/React.createElement("button", {
+    onClick: setChartLine,
+    style: {
+      padding: "4px 10px",
+      borderRadius: 8,
+      border: `1px solid ${PRIMARY}40`,
+      background: chartType === "line" ? PRIMARY : "transparent",
+      color: chartType === "line" ? "#fff" : "var(--text-sub)",
+      fontSize: 11,
+      fontWeight: 700,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "Line"))), chartType === "bar" ? /*#__PURE__*/React.createElement(PnLBarChart, {
+    trades: trades
+  }) : /*#__PURE__*/React.createElement(CumPnLChart, {
+    trades: trades
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginTop: 8,
+      textAlign: "center"
+    }
+  }, chartType === "bar" ? "Last 12 trades" : "Cumulative P&L")), bestTrade && parseFloat(bestTrade.pnl || 0) > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: NEUTRAL,
+      fontWeight: 700,
+      marginBottom: 8,
+      letterSpacing: 1
+    }
+  }, "🏆 BEST TRADE"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 800,
+      fontSize: 16,
+      color: "var(--text)"
+    }
+  }, bestTrade.pair), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "var(--text-sub)",
+      marginTop: 2
+    }
+  }, bestTrade.setup, " · ", bestTrade.date)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 22,
+      fontWeight: 900,
+      color: WIN
+    }
+  }, "+", parseFloat(bestTrade.pnl || 0).toFixed(2)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: PRIMARY,
+      fontWeight: 700,
+      marginBottom: 12,
+      letterSpacing: 1
+    }
+  }, "📋 PRE-TRADE CHECKLIST"), CHECKLIST.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: r,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "8px 0",
+      borderBottom: i < CHECKLIST.length - 1 ? "1px solid var(--divider)" : "none"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 22,
+      height: 22,
+      borderRadius: "50%",
+      background: `${WIN}18`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+      fontSize: 12,
+      color: WIN,
+      fontWeight: 700
+    }
+  }, "✓"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "var(--text)"
+    }
+  }, r))))), view === "new" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Date"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: form.date,
+    onChange: e => setF("date", e.target.value),
+    style: S.inp
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Pair"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.pair,
+    onChange: e => setF("pair", e.target.value),
+    style: S.inp
+  }, PAIRS.map(p => /*#__PURE__*/React.createElement("option", {
+    key: p
+  }, p)))), /*#__PURE__*/React.createElement(Field, {
+    label: "Timeframe"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.timeframe,
+    onChange: e => setF("timeframe", e.target.value),
+    style: S.inp
+  }, TFS.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t
+  }, t))))), /*#__PURE__*/React.createElement(Field, {
+    label: "Direction"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10
+    }
+  }, ["Long", "Short"].map(d => /*#__PURE__*/React.createElement("button", {
+    key: d,
+    onClick: () => setF("direction", d),
+    style: {
+      flex: 1,
+      padding: "12px 0",
+      border: form.direction === d ? "none" : "1px solid var(--input-border)",
+      borderRadius: 12,
+      fontWeight: 800,
+      fontSize: 15,
+      cursor: "pointer",
+      background: form.direction === d ? d === "Long" ? "linear-gradient(135deg,#059669,#10b981)" : "linear-gradient(135deg,#dc2626,#ef4444)" : "var(--input-bg)",
+      color: form.direction === d ? "#fff" : "var(--text-sub)",
+      touchAction: "manipulation"
+    }
+  }, d === "Long" ? "▲ Long" : "▼ Short")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Entry Price"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: form.entry,
+    onChange: e => setF("entry", e.target.value),
+    placeholder: "72.50",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Stop Loss"
+  }, "  ", /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: form.stopLoss,
+    onChange: e => setF("stopLoss", e.target.value),
+    placeholder: "71.00",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "TP1"
+  }, "        ", /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: form.tp1,
+    onChange: e => setF("tp1", e.target.value),
+    placeholder: "74.00",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "TP2 (opt.)"
+  }, " ", /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: form.tp2,
+    onChange: e => setF("tp2", e.target.value),
+    placeholder: "76.00",
+    style: S.inp
+  }))), liveRR && /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 14,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      border: `1px solid ${PRIMARY}30`
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "var(--text-sub)",
+      fontWeight: 600
+    }
+  }, "Live Risk : Reward"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 18,
+      fontWeight: 900,
+      color: PRIMARY
+    }
+  }, "1 : ", liveRR)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Risk %"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.riskPercent,
+    onChange: e => setF("riskPercent", e.target.value),
+    style: S.inp
+  }, ["0.5", "1", "1.5", "2"].map(v => /*#__PURE__*/React.createElement("option", {
+    key: v
+  }, v, "%")))), /*#__PURE__*/React.createElement(Field, {
+    label: "Result"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.result,
+    onChange: e => setF("result", e.target.value),
+    style: {
+      ...S.inp,
+      color: form.result === "Win" ? WIN : form.result === "Loss" ? LOSS : NEUTRAL,
+      fontWeight: 700
+    }
+  }, /*#__PURE__*/React.createElement("option", null, "Win"), /*#__PURE__*/React.createElement("option", null, "Loss"), /*#__PURE__*/React.createElement("option", null, "Breakeven")))), /*#__PURE__*/React.createElement(Field, {
+    label: "P&L (USDT)"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: form.pnl,
+    onChange: e => setF("pnl", e.target.value),
+    placeholder: "+5.20 or -2.00",
+    style: S.inp
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Setup Type"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.setup,
+    onChange: e => setF("setup", e.target.value),
+    style: S.inp
+  }, SETUPS.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s
+  }, s)))), /*#__PURE__*/React.createElement(Field, {
+    label: "Emotions"
+  }, /*#__PURE__*/React.createElement("select", {
+    value: form.emotions,
+    onChange: e => setF("emotions", e.target.value),
+    style: S.inp
+  }, EMOTIONS.map(em => /*#__PURE__*/React.createElement("option", {
+    key: em
+  }, em)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 12,
+      padding: "13px 14px",
+      marginBottom: 14,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "var(--text)",
+      fontWeight: 600
+    }
+  }, "Followed all rules?"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setF("rulesFollowed", !form.rulesFollowed),
+    style: {
+      background: form.rulesFollowed ? "linear-gradient(135deg,#059669,#10b981)" : "linear-gradient(135deg,#dc2626,#ef4444)",
+      border: "none",
+      borderRadius: 24,
+      padding: "7px 18px",
+      color: "#fff",
+      fontWeight: 800,
+      cursor: "pointer",
+      fontSize: 13,
+      touchAction: "manipulation"
+    }
+  }, form.rulesFollowed ? "✅ Yes" : "❌ No")), /*#__PURE__*/React.createElement(Field, {
+    label: "What did I learn?"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    value: form.lesson,
+    onChange: e => setF("lesson", e.target.value),
+    placeholder: "Write your lesson here…",
+    style: {
+      ...S.inp,
+      minHeight: 80,
+      resize: "vertical"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 16,
+      border: `1px solid ${fileToUpload ? "#6366f130" : "#f59e0b30"}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "var(--text)",
+      fontWeight: 700,
+      marginBottom: 4
+    }
+  }, "📸 Trade Screenshot"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "var(--text-muted)",
+      marginBottom: 10
+    }
+  }, "Upload your chart screenshot to save it with this trade"), previewUrl ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("img", {
+    src: previewUrl,
+    alt: "Preview",
+    style: {
+      width: "100%",
+      borderRadius: 8,
+      maxHeight: 160,
+      objectFit: "cover",
+      marginBottom: 8
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: clearFile,
+    style: {
+      background: `${LOSS}12`,
+      border: `1px solid ${LOSS}30`,
+      borderRadius: 8,
+      padding: "6px 14px",
+      color: LOSS,
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "✕ Remove")) : /*#__PURE__*/React.createElement("button", {
+    onClick: () => fileRef.current?.click(),
+    style: {
+      width: "100%",
+      padding: "10px 0",
+      background: "var(--input-bg)",
+      border: "1.5px dashed var(--input-border)",
+      borderRadius: 10,
+      color: "var(--text-sub)",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, "📁 Tap to upload screenshot"), /*#__PURE__*/React.createElement("input", {
+    ref: fileRef,
+    type: "file",
+    accept: "image/*",
+    onChange: handleFilePick,
+    style: {
+      display: "none"
+    }
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: addTrade,
+    disabled: uploading,
+    style: {
+      width: "100%",
+      padding: 16,
+      background: saved ? "linear-gradient(135deg,#059669,#10b981)" : uploading ? "#94a3b8" : "linear-gradient(135deg,#6366f1,#8b5cf6)",
+      border: "none",
+      borderRadius: 14,
+      color: "#fff",
+      fontWeight: 900,
+      fontSize: 16,
+      cursor: uploading ? "wait" : "pointer",
+      letterSpacing: 0.3,
+      touchAction: "manipulation",
+      transition: "background 0.3s"
+    }
+  }, uploading ? "⏳ Saving to cloud…" : saved ? "✅ Trade Saved!" : "💾 Save Trade")), view === "history" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 18,
+      fontWeight: 800,
+      color: "var(--text)",
+      marginBottom: 16
+    }
+  }, "All Trades ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 14,
+      color: "var(--text-sub)",
+      fontWeight: 500
+    }
+  }, "(", total, ")")), tradesLoading ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 16,
+      padding: 32,
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 32,
+      marginBottom: 10
+    }
+  }, "⏳"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--text-sub)"
+    }
+  }, "Loading your trades from cloud…")) : trades.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...S.glass,
+      borderRadius: 20,
+      textAlign: "center",
+      padding: 48
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 44,
+      marginBottom: 12
+    }
+  }, "📭"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      fontSize: 16,
+      color: "var(--text)"
+    }
+  }, "No trades yet"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      marginTop: 6,
+      color: "var(--text-sub)"
+    }
+  }, "Tap New Trade to log your first one!")) : trades.map(t => /*#__PURE__*/React.createElement(TradeItem, {
+    key: t.id,
+    trade: t,
+    isOpen: selId === t.id,
+    isDelConf: delConf === t.id,
+    onToggle: handleToggle,
+    onDelete: deleteTrade,
+    onDelConf: setDelConf,
+    onCancelDel: cancelDel
+  }))), view === "calc" && /*#__PURE__*/React.createElement(Calculator, null), /*#__PURE__*/React.createElement("nav", {
+    style: {
+      ...S.glassStrong,
+      position: "fixed",
+      bottom: 0,
+      left: "50%",
+      transform: "translateX(-50%)",
+      width: "100%",
+      maxWidth: 480,
+      display: "flex",
+      zIndex: 20,
+      borderRadius: 0,
+      borderLeft: "none",
+      borderRight: "none",
+      borderBottom: "none",
+      willChange: "transform"
+    }
+  }, [{
+    id: "dashboard",
+    fn: setViewDash,
+    icon: "📊",
+    label: "Stats"
+  }, {
+    id: "new",
+    fn: setViewNew,
+    icon: "➕",
+    label: "New"
+  }, {
+    id: "history",
+    fn: setViewHistory,
+    icon: "📋",
+    label: "History"
+  }, {
+    id: "calc",
+    fn: setViewCalc,
+    icon: "🧮",
+    label: "Calc"
+  }].map(tab => /*#__PURE__*/React.createElement("button", {
+    key: tab.id,
+    onClick: tab.fn,
+    style: {
+      flex: 1,
+      padding: "12px 0 10px",
+      border: "none",
+      background: "transparent",
+      color: view === tab.id ? PRIMARY : "var(--text-muted)",
+      borderTop: view === tab.id ? `2.5px solid ${PRIMARY}` : "2.5px solid transparent",
+      cursor: "pointer",
+      touchAction: "manipulation"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 20
+    }
+  }, tab.icon), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      marginTop: 2,
+      fontWeight: view === tab.id ? 700 : 400
+    }
+  }, tab.label)))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+
+</script>
+<script>
+if("serviceWorker"in navigator){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("sw.js").then(function(r){r.update();}).catch(function(){});
+  });
+}
+</script>
+</body>
+</html>

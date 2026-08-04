@@ -1,0 +1,13 @@
+{
+  "name": "Trading Journal",
+  "short_name": "TradeLog",
+  "description": "Personal crypto trading journal with analytics",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#dbeafe",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

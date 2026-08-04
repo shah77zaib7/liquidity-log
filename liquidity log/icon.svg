@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="100" fill="#6366f1"/>
+  <rect x="60" y="60" width="392" height="392" rx="60" fill="rgba(255,255,255,0.10)"/>
+  <!-- Chart bars -->
+  <rect x="100" y="300" width="60" height="140" rx="12" fill="rgba(255,255,255,0.30)"/>
+  <rect x="190" y="220" width="60" height="220" rx="12" fill="rgba(255,255,255,0.50)"/>
+  <rect x="280" y="160" width="60" height="280" rx="12" fill="rgba(255,255,255,0.70)"/>
+  <rect x="370" y="100" width="60" height="340" rx="12" fill="#ffffff"/>
+  <!-- Line -->
+  <polyline points="130,280 220,200 310,140 400,80" fill="none" stroke="rgba(255,255,255,0.60)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="130" cy="280" r="12" fill="white"/>
+  <circle cx="220" cy="200" r="12" fill="white"/>
+  <circle cx="310" cy="140" r="12" fill="white"/>
+  <circle cx="400" cy="80" r="16" fill="#10b981"/>
+</svg>
